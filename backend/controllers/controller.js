@@ -199,7 +199,7 @@ export const sendInitialMessage = async(req,res) =>{
     try{
         const chat = await queries.addChat(req.userId,req.body.recepientId)
         const message = req.body.message
-        await queries.addMessage(req.userId,chat.id,message,req.body.type)
+        await queries.addMessage(req.userId,chat.id,message)
         res.status(200).json({chat})
     } catch(error){
         console.log(error)
@@ -211,11 +211,14 @@ export const sendInitialMessage = async(req,res) =>{
 
 export const sendMessage = async(req,res)=>{
     try{
-        const object = req.body
-        object.senderId = req.userId
-        object.chatId=req.params.chatId
-        const message = await queries.sendMessage(object)
-        res.json({object})
+        
+        console.log("content-type:", req.headers["content-type"]);
+
+        console.log(req.body)
+        console.log(req.files)
+  
+       // const message = await queries.sendMessage(object)
+        res.json({files:req.files})
 
 
     } catch(error){

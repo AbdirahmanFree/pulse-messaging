@@ -1,4 +1,4 @@
-import { useState, useContext, useEffect } from "react"
+import { useState, useContext, useRef, useEffect } from "react"
 import { LuMessageSquare } from "react-icons/lu";
 import { ChatContext } from "@/context/ChatContext";
 import { Input } from "@/components/ui/input";
@@ -17,24 +17,33 @@ import { SocketContext } from "@/context/SocketContext";
 
 function ChatWindow(){
     const [message, setMessage] = useState("")
+    // created attachment global state default an empty list
+    const [attachments,setAttachments] = useState([])
     const {user} = useContext(UserContext)
     const {chat,messageUser, updateChat} = useContext(ChatContext)
     const {socket} = useContext(SocketContext)
-    const [messageType, setMessageType] = useState("text")
     const navigate = useNavigate()
-    useEffect(()=>{
-    },[messageUser])
+    //create inputRef this wll alow us to store the iinput file dom
+    const fileInputRef = useRef(null)
 
+    // Tiis function will allow us to put our opened files and slid them into attachments
+    const handleFiles = (e) =>{
+        const files = Array.from(e.target.files);
+        setAttachments(prev => [...prev,...files]);
+    }
 
-   
+    const removeFile = (index) =>{
+        setAttachments(prev => prev.filter((_,i) =>i !== index ))
+    }
+
 
     const handleSubmit = async(e)=>{
         e.preventDefault()
-        if(message.length ===0) return;
+        // check if attachment is present iif so we can send a message with no content
+        if(message.length ===0 && attachments.length ===0) return;
         if(messageUser && !chat){
             const messageRes = await axiosInstance.post("/api/messages",{
                 recepientId: messageUser.id,
-                type: "text",
                 message:message
             })
             const newChat = messageRes.data.chat
@@ -43,16 +52,25 @@ function ChatWindow(){
            setMessage("")
         }
         if(chat){
-           if(messageType ==="text"){
-               socket.emit("message",{
-                    content:message,
-                    type:messageType,
-                    chat_id:chat.id,
-                    sender_id:user.id
-                })
-               setMessage("")
-           }
-        
+            // update here remving type and addiiing attachments to the message body
+
+            const formData = new FormData()
+
+            attachments.forEach(file =>{
+                formData.append("files",file)
+            })
+            formData.append('message',message)
+            const newjmessage = await axiosInstance.post(`/api/messages/${chat.id}`,formData)
+            console.log(newjmessage)
+            /*socket.emit("message",{
+                content:message,
+                chat_id:chat.id,
+                sender_id:user.id,
+                attachments: formData
+            })*/
+            
+            setMessage("")
+            setAttachments([])
         }
     }
 
@@ -71,20 +89,59 @@ function ChatWindow(){
                         </div>
                     </div>
                     <MessageDisplay />
-                    <form className="mt-auto flex w-9/10 h-12 mb-8 items-center border focus-within:border-ring focus-within::ring-3 focus-within:ring-ring/50 border-input bg-transparent px-2 py-4 rounded-2xl " onSubmit={(e)=>handleSubmit(e)}>
-                        <Input className="h-10 border-0 shadow-none ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none" placeholder="Type a message" value={message} onChange={(e)=>{setMessage(e.target.value)}} />
-                        <div className="flex gap-2">
-                            {message.length>0 ? (
+                    <form className={`${(attachments && attachments.length>0) ? 'h-48 pb-0' : ''} mt-auto flex w-9/10 h-12 mb-8 items-center border focus-within:border-ring focus-within::ring-3 focus-within:ring-ring/50 border-input bg-transparent px-2 py-4 rounded-2xl ` } onSubmit={(e)=>handleSubmit(e)}>
+                        <div className="flex flex-col w-full h-full justify-center">
+                            {attachments && attachments.length >0 ? (
+                                <div className="flex flex-col h-full gap-5">
+                                    <div className="flex overflow-x-scroll p-2">
+                                        {attachments.map((file,index) =>{
+                                            return (<div key={index} className="relative flex px-2">
+                                                {file.type.includes("image") ? (
+                                                    <img
+                                                    src={URL.createObjectURL(file)}
+                                                    className="h-20 w-20 rounded-lg object-cover"
+                                                />
+                                                ) : (
+                                                    <MdOutlineImage className="h-20 w-20 rounded-lg object-cover"/>
+                                                )}
+                                                
+                                                <button
+                                                type="button"
+                                                onClick={() =>(removeFile(index))}
+                                                    className="absolute -top-2 -right-2 bg-gray-800 text-white rounded-full w-5 h-5 flex items-center justify-center hover:bg-gray-400"
+                                                >
+                                                    ×
+                                                </button>
+                                            </div>)
+                                            
+                                        })}
+                                    </div>
+                                    <Input className="h-10 border-0 shadow-none ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none" placeholder="Type a message" value={message} onChange={(e)=>{setMessage(e.target.value)}} />
+                                </div>
+                            ): (
+                                <Input className="h-10 border-0 shadow-none ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none" placeholder="Type a message" value={message} onChange={(e)=>{setMessage(e.target.value)}} />
+                            )}
+                        </div>
+                        <div className={`flex gap-2 ${(attachments && attachments.length > 0) ? 'h-full items-end mb-2' : '' }`}>
+                            {message.length>0 || (attachments && attachments.length > 0) ? (
                                 <button type="submit"> 
-                                    <div className="w-12 h-8 rounded-full bg-blue-700 text-white hover:bg-white hover:text-blue-700 flex items-center justify-center">                
+                                    <div className={ ` ${(attachments && attachments.length > 0) ? 'mt-8' : '' } w-12 h-8 rounded-full bg-blue-700 text-white hover:bg-white hover:text-blue-700 flex items-center justify-center`}>                
                                             <RiSendPlaneLine className="h-4 w-4 "/>
                                     </div>
                                 </button>
                             ): (
-                                <>
+                                <div className={`flex h-full ${attachments && attachments.length > 0 ? ``: ``}`}>
                                     <MdOutlineMic className="text-2xl" />
-                                    <MdOutlineImage className="text-2xl"/>
-                                </>
+                                    <input 
+                                    type="file"
+                                    hidden
+                                    ref={fileInputRef}
+                                    multiple
+                                    onChange={(e) =>(handleFiles(e))}
+                                    />
+                                    <MdOutlineImage className="text-2xl hover:text-blue-700" onClick={()=>{fileInputRef.current.click()}}/>
+                                    
+                                </div>
                             )}
                            
                         </div>

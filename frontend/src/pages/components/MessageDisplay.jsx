@@ -21,18 +21,12 @@ function MessageDisplay(){
         
         if (!newMessage) return;
         
-            
         setMessages(prevMessages =>{
             if(!prevMessages || prevMessages.length === 0){
                 return [[newMessage]]
             }
             return addToChat(prevMessages,newMessage)
         })
-     
-        
-
-        
-
     },[newMessage])
 
     useEffect(()=>{
