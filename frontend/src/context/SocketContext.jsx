@@ -9,7 +9,15 @@ export function SocketProvider({children}){
 
     useEffect(()=>{
         const handleMessage = (msg)=>{
-            setNewMessage(msg)
+            console.log("context: ", msg)
+
+             const messageObject = {
+                ...msg.message,
+                attachments: msg.attachments || []
+             }
+             console.log("messageObject: ",messageObject)
+
+            setNewMessage(messageObject)
         }
          socket.on("message_sent",handleMessage)
         return () => {

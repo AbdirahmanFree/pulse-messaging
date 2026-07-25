@@ -33,12 +33,20 @@ const createMessageTable = async () => {
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         chat_id UUID NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
         sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        type TEXT NOT NULL DEFAULT 'text',
-        CHECK (type IN ('text','image','video','audio','file')),
         content TEXT,
-        file_url TEXT,   
-        CHECK(content IS NOT NULL OR file_url IS NOT NULL), 
         sent_at TIMESTAMPTZ DEFAULT NOW() 
+    )`
+}
+
+const createAttachmentsTable = async () => {
+    await sql`CREATE TABLE IF NOT EXISTS attachments (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        message_id UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+        storage_path       TEXT NOT NULL,  
+        file_name  TEXT NOT NULL,
+        mime_type  TEXT NOT NULL,
+        file_size  BIGINT NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT NOW()
     )`
 }
 
@@ -74,6 +82,9 @@ const createTableIndexes = async () => {
     
     await sql`CREATE INDEX IF NOT EXISTS idx_chat_participants_chat_id
             ON chat_participants(chat_id)`
+    
+    await sql`CREATE INDEX IF NOT EXISTS idx_attachments_message_id
+            ON attachments(message_id)`
 }
 
 export async function initDb(){
@@ -82,6 +93,7 @@ export async function initDb(){
     await createMessageTable()
     await createChatParticipant()
     await createmessageReadsTable()
+    await createAttachmentsTable()
     await createTableIndexes()
     console.log("initialized databases")
 }

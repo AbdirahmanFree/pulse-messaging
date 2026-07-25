@@ -4,6 +4,9 @@ import {body, validationResult, matchedData} from "express-validator"
 import jwt from "jsonwebtoken"
 import { combineChats } from "../utils/helper.js"
 import { configDotenv } from "dotenv"
+import { getIO } from "../socket/socket.js"
+import { getUrl, uploadFile } from "../supabase/supabase.js"
+
 configDotenv()
 
 const validateSignUp = [
@@ -199,25 +202,37 @@ export const sendInitialMessage = async(req,res) =>{
     try{
         const chat = await queries.addChat(req.userId,req.body.recepientId)
         const message = req.body.message
-        await queries.addMessage(req.userId,chat.id,message,req.body.type)
+        await queries.addMessage(req.userId,chat.id,message)
         res.status(200).json({chat})
     } catch(error){
         console.log(error)
         return res.status(500).json({
-            errors: [{msg:"Error sendiing Iinital message", path:"Internal server Error"}]
+            errors: [{msg:"Error sending Inital message", path:"Internal server Error"}]
         })
     }
 }
 
-export const sendMessage = async(req,res)=>{
+export const sendMessage = async(req,res,next)=>{
     try{
-        const object = req.body
-        object.senderId = req.userId
-        object.chatId=req.params.chatId
-        const message = await queries.sendMessage(object)
-        res.json({object})
+        
+        const messageObject = req.body
+        messageObject.chat_id = req.params.chatId
 
+        const message = await queries.sendMessage(messageObject)
+        if(req.files.length > 0){
 
+            req.message = message
+            next()
+        }else{
+            const fullMessage = {
+                message: message,
+                attachments: []
+            }
+            const io = getIO()
+            io.to(message.chat_id).emit("message_sent",fullMessage)
+            res.json({fullMessage})
+        }
+        
     } catch(error){
         console.log(error)
         return res.status(500).json({
@@ -226,10 +241,75 @@ export const sendMessage = async(req,res)=>{
     }
 }
 
+export const sendAttachments = async(req,res) =>{
+    try{
+        const files =  await Promise.all(
+            req.files.map( async(file)=>{
+                const storagePath = `${req.message.chat_id}/${crypto.randomUUID()}-${file.originalname}`
+                await uploadFile({
+                    storagePath:storagePath,
+                    mimeType:file.mimetype,
+                    buffer:file.buffer
+                })
+                
+
+                return await queries.addAttachment({
+                    messageId:req.message.id,
+                    storagePath: storagePath,
+                    fileName:file.originalname,
+                    mimeType:file.mimetype,
+                    fileSize:file.size
+                })
+            }))
+        const attachmentsWithPublicUrls = files.map(attach =>{
+            const url = getUrl(attach.storage_path)
+            return {
+                ...attach,
+                ...url
+
+            }
+        })
+        const fullMessage = {
+            message: req.message,
+            attachments: attachmentsWithPublicUrls
+        }
+        const io = getIO()
+        io.to(req.message.chat_id).emit("message_sent",fullMessage)
+        res.json({fullMessage})
+
+        
+    }
+    catch(error){
+        console.log(error)
+        return res.status(500).json({
+            errors: [{msg:"Error Sending message", path:"Internal server Error"}]
+        })
+    }
+}
+
+
+
 export const getChatMessages = async(req,res) => {
     try{
         const messages = await queries.getChatMessages(req.params.chatId)
-        res.json({messages})
+        const messagesWithAttachments = await Promise.all(
+            messages.map(async(message)=>{
+                const attachments = await queries.getAttachments(message.id)
+                const attachmentsWithPublicUrls =
+                    attachments.map((attach) =>{
+                        const url =getUrl(attach.storage_path)
+                        return {
+                            ...attach,
+                            ...url
+                        }
+                    })
+                return {
+                    ...message,
+                    attachments:attachmentsWithPublicUrls,
+                }
+            })
+        )
+        res.json({messages:messagesWithAttachments})
     } catch(error){
         console.log(error)
         return res.status(500).json({
