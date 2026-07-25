@@ -88,16 +88,28 @@ export const addMessage = async(user_id,chat_id,message) =>{
 }
 export const sendMessage = async(object) =>{
     
-    return (await sql`INSERT INTO messages(chat_id,sender_id,content)
-                            VALUES(${object.chat_id},${object.sender_id},${object.content})
-                            RETURNING *`)[0]
+    return (await sql`  INSERT INTO messages(chat_id,sender_id,content)
+                        VALUES(${object.chat_id},${object.sender_id},${object.content})
+                        RETURNING *`)[0]
 }
 
 export const getChatMessages = async(chatId) => {
-    return await sql`SELECT * FROM messages
+    return await sql`   SELECT * FROM messages
                         WHERE messages.chat_id = ${chatId}
                         ORDER BY messages.sent_at DESC`
 }
+
+export const addAttachment = async(object) => {
+    return (await sql`  INSERT INTO attachments(message_id,storage_path,file_name,mime_type,file_size)
+                        VALUES(${object.messageId},${object.storagePath},${object.fileName},${object.mimeType},${object.fileSize})
+                        RETURNING *`)[0]
+}
+
+export const getAttachments = async(messageId) =>{
+    return await sql`   SELECT * FROM attachments
+                        WHERE attachments.message_id = ${messageId} `
+}
+    
 
 
 

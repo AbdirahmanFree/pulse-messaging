@@ -59,15 +59,9 @@ function ChatWindow(){
             attachments.forEach(file =>{
                 formData.append("files",file)
             })
-            formData.append('message',message)
+            formData.append('content',message)
+            formData.append('sender_id',user.id)
             const newjmessage = await axiosInstance.post(`/api/messages/${chat.id}`,formData)
-            console.log(newjmessage)
-            /*socket.emit("message",{
-                content:message,
-                chat_id:chat.id,
-                sender_id:user.id,
-                attachments: formData
-            })*/
             
             setMessage("")
             setAttachments([])
@@ -94,17 +88,29 @@ function ChatWindow(){
                             {attachments && attachments.length >0 ? (
                                 <div className="flex flex-col h-full gap-5">
                                     <div className="flex overflow-x-scroll p-2">
+                                        <input 
+                                        type="file"
+                                        hidden
+                                        ref={fileInputRef}
+                                        multiple
+                                        onChange={(e) =>(handleFiles(e))}
+                                        className="h-40 w-40 object-cover"
+                                        />
+                                        <MdOutlineImage className="h-20 w-20 rounded-lg object-cover hover:text-blue-700" onClick={()=>{fileInputRef.current.click()}}/>
                                         {attachments.map((file,index) =>{
                                             return (<div key={index} className="relative flex px-2">
                                                 {file.type.includes("image") ? (
                                                     <img
                                                     src={URL.createObjectURL(file)}
                                                     className="h-20 w-20 rounded-lg object-cover"
-                                                />
+                                                    />
                                                 ) : (
-                                                    <MdOutlineImage className="h-20 w-20 rounded-lg object-cover"/>
+                                                    <iframe 
+                                                    src={URL.createObjectURL(file)}
+                                                    className="h-20 w-20 rounded-lg object-cover"
+                                                    />
+                                                    
                                                 )}
-                                                
                                                 <button
                                                 type="button"
                                                 onClick={() =>(removeFile(index))}

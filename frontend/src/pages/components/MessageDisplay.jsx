@@ -10,6 +10,7 @@ import { useParams } from "react-router"
 
 
 
+
 function MessageDisplay(){
     const {chatId} = useParams()
     const {chat} = useContext(ChatContext)
@@ -20,7 +21,6 @@ function MessageDisplay(){
     useEffect(()=>{
         
         if (!newMessage) return;
-        
         setMessages(prevMessages =>{
             if(!prevMessages || prevMessages.length === 0){
                 return [[newMessage]]
@@ -34,7 +34,6 @@ function MessageDisplay(){
             const messagesArray = await axiosInstance.get(`/api/messages/${chat.id}`)
             const chatMessages = messagesArray.data.messages
             const groupedMessages = groupMessages(chatMessages)
-            console.log(groupedMessages)
             setMessages(groupedMessages)
         }
         fetchMessages()
@@ -60,13 +59,34 @@ function MessageDisplay(){
                                     
                                 {messageGroup.map((message) =>{
                                     return(
-                                        <Message align={message.sender_id === user.id ? 'end' : ''} className="mb-0.5">
-                                            <MessageContent>
-                                                <Bubble variant={message.sender_id === user.id ? '' : 'muted'} >
-                                                    <BubbleContent>{message.content}</BubbleContent>
-                                                </Bubble>
-                                                </MessageContent>
-                                        </Message>
+                                    <div>
+                                        {message.content ? (
+                                            <Message align={message.sender_id === user.id ? 'end' : ''} className="mb-0.5">
+                                                <MessageContent>
+                                                    <Bubble variant={message.sender_id === user.id ? '' : 'muted'} >
+                                                        <BubbleContent>{message.content}</BubbleContent>
+                                                    </Bubble>
+                                                    </MessageContent>
+                                            </Message>
+                                        ): (
+                                            <></>
+                                        )}
+                                        <div className="flex flex-col items-end pr-1">
+                                            {message.attachments?.map((attachment) => {
+                                                return attachment.mime_type.startsWith("image/") ?  (
+                                                    <img 
+                                                        className="max-w-70 max-h-90 rounded-2xl object-cover mb-0.5 " 
+                                                        src={attachment.publicUrl}
+                                                    />):(
+                                                    <iframe
+                                                        src={attachment.publicUrl}
+                                                        className="w-72 h-96 rounded-lg"
+                                                    />
+                                                )
+                                                
+                                            })}
+                                        </div>
+                                    </div>
                                     )
                                 })}
                                 </div>
